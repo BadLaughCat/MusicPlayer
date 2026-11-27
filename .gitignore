@@ -1,3 +1,4 @@
-.vscode/
-cpp/build/
-rust/target/
+MusicPlayerMod/.bml
+MusicPlayerMod/.vscode
+rust_music_player/Cargo.lock
+rust_music_player/target/

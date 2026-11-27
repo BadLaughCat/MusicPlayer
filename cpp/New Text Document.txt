@@ -1,3 +1,0 @@
-cd ./cpp
-cmake -B build -S . -A Win32 -DCMAKE_PREFIX_PATH="E:\Desktop\BallanceModLoaderPlus\install\lib\cmake;E:\Desktop\Virtools-SDK-2.1"
-cmake --build build --config Release --parallel 4

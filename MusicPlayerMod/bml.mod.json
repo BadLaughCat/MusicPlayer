@@ -1,0 +1,9 @@
+{
+	"format": 1,
+	"kind": "native",
+	"id": "badlaughcat.musicplayer",
+	"name": "Music Player",
+	"version": "1.0.0",
+	"profile": "basic",
+	"target": "MusicPlayerMod"
+}

@@ -1,0 +1,29 @@
+[package]
+name = "rust_music_player"
+version = "0.1.0"
+edition = "2024"
+
+[profile.dev.package."*"]
+opt-level = 3
+
+[dependencies]
+egui-raylib = "0.2"
+egui = "0.37"
+sola-raylib = "6.3"
+egui_extras = { version = "0.37", default-features = false }
+kira = {
+    version = "0.12.6",
+    default-features = false,
+    features = [
+        "cpal-realtime",
+        "aac",
+        "flac",
+        "isomp4",
+        "mp3",
+        "ogg",
+        "wav",
+    ]
+}
+symphonia = { version = "0.6.1", default-features = false, features = ["opt-simd"] }
+rfd = "0.18"
+portable-atomic = { version = "1.15", features = ["std", "float"] }
