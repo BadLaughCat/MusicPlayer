@@ -27,9 +27,9 @@ public:
 
 private:
 	std::optional<SOCKET> theSocket;
+	sockaddr_in theAddr;
 	VxVector lastPos;
 	DoubleBytes iShowSpeed;
-	uint32_t cd;
 };
 
 class TheCommand final : public ICommand {

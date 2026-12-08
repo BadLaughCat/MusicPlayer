@@ -1,9 +1,8 @@
 #![windows_subsystem = "windows"]
-#![feature(const_heap, read_array)]
+#![feature(const_heap)]
 use std::{
 	error::Error,
-	io::Read,
-	net::TcpListener,
+	net::UdpSocket,
 	path::PathBuf,
 	sync::{Arc, atomic::Ordering},
 	thread,
@@ -21,15 +20,14 @@ use sola_raylib::{
 static RATE: AtomicF64 = AtomicF64::new(1.);
 
 fn main() -> Result<(), Box<dyn Error>> {
-	let Ok(listener) = TcpListener::bind("127.0.0.1:4736") else {
+	let Ok(listener) = UdpSocket::bind("127.0.0.1:4736") else {
 		return Ok(());
 	};
 	thread::spawn(move || {
-		for stream in listener.incoming() {
-			if let Ok(mut stream) = stream
-				&& let Ok(bytes) = stream.read_array()
-			{
-				RATE.store(f64::from_le_bytes(bytes), Ordering::Release);
+		loop {
+			let mut buf = [0; 8];
+			if listener.recv(&mut buf).is_ok() {
+				RATE.store(f64::from_le_bytes(buf), Ordering::Release);
 			}
 		}
 	});
@@ -37,7 +35,7 @@ fn main() -> Result<(), Box<dyn Error>> {
 	let mut app = MyApp::new(kira::AudioManager::<kira::DefaultBackend>::new(kira::AudioManagerSettings::default())?);
 
 	let (mut rl, thread) = sola_raylib::init()
-		.size(320, 240)
+		.size(640, 480)
 		.resizable()
 		.title("Rust Music Player")
 		.highdpi()
@@ -57,9 +55,8 @@ fn main() -> Result<(), Box<dyn Error>> {
 		Arc::new(egui::FontData::from_static(include_bytes!("../SarasaUiSC-Regular.ttf"))),
 	);
 	egrl.ctx().set_fonts(defs);
-	egrl.ctx().set_visuals_of(
-		egui::Theme::Light,
-		egui::Visuals {
+	egrl.ctx().set_visuals_of(egui::Theme::Light, {
+		let mut tmp = egui::Visuals {
 			text_options: egui::epaint::TextOptions {
 				color_transfer_function: egui::epaint::FontColorTransferFunction::Off,
 				font_hinting: false,
@@ -68,21 +65,15 @@ fn main() -> Result<(), Box<dyn Error>> {
 			slider_trailing_fill: true,
 			handle_shape: egui::style::HandleShape::Circle,
 			..egui::Visuals::light()
-		},
-	);
-	egrl.ctx().set_visuals_of(
-		egui::Theme::Dark,
-		egui::Visuals {
-			text_options: egui::epaint::TextOptions {
-				color_transfer_function: egui::epaint::FontColorTransferFunction::Off,
-				font_hinting: false,
-				..Default::default()
-			},
-			slider_trailing_fill: true,
-			handle_shape: egui::style::HandleShape::Circle,
-			..egui::Visuals::dark()
-		},
-	);
+		};
+		tmp.window_stroke.width = 2. / 1.5;
+		tmp.widgets.noninteractive.bg_stroke.width = 2. / 1.5;
+		tmp.widgets.inactive.bg_stroke.width = 2. / 1.5;
+		tmp.widgets.hovered.bg_stroke.width = 2. / 1.5;
+		tmp.widgets.active.bg_stroke.width = 2. / 1.5;
+		tmp.widgets.open.bg_stroke.width = 2. / 1.5;
+		tmp
+	});
 
 	let mut the_shader = rl
 		.load_shader_from_memory(
@@ -120,7 +111,6 @@ void main() {
 		.unwrap();
 	let the_uniform_location = the_shader.get_shader_location("percent");
 
-	let cow = std::borrow::Cow::Borrowed::<str>("双击列表项目播放");
 	while !rl.window_should_close() {
 		app.rate_cache.push(RATE.load(Ordering::Acquire));
 		if let Some(x) = app.rate_cache.len().checked_sub(app.rate_cache_count) {
@@ -162,11 +152,11 @@ void main() {
 								ui.add(
 									egui::widgets::DragValue::new(&mut app.rate_multiply)
 										.range(0.0..=f64::INFINITY)
-										.fixed_decimals(2)
-										.speed(0.02),
+										.fixed_decimals(3)
+										.speed(0.002),
 								);
 								ui.label("x+");
-								ui.add(egui::widgets::DragValue::new(&mut app.rate_add).fixed_decimals(2).speed(0.02));
+								ui.add(egui::widgets::DragValue::new(&mut app.rate_add).fixed_decimals(3).speed(0.002));
 							});
 							ui.horizontal(|ui| {
 								ui.label("x缓存数量");
@@ -201,7 +191,11 @@ void main() {
 						});
 					the_width = ui.available_width() - 64.;
 					ui.with_layout(egui::Layout::left_to_right(egui::Align::Center).with_main_justify(true), |ui| {
-						ui.label(if let Some(song) = &app.the_song { format!("正在播放：{}", song.name) } else { cow.to_string() })
+						if let Some(song) = &app.the_song {
+							ui.label(format!("正在播放：{}", song.name));
+						} else {
+							ui.label("双击列表项目播放");
+						}
 					});
 				});
 				if let Some(song) = &mut app.the_song {
@@ -336,7 +330,7 @@ void main() {
 			d.clear_background(sola_raylib::color::rcolor(r, g, b, a));
 		}
 		if let Some(bg) = &app.background {
-			the_shader.set_shader_value(the_uniform_location, (avg_rate as f32 - 0.1) / 9.9);
+			the_shader.set_shader_value(the_uniform_location, (avg_rate.max(1.) - 1.) as f32 / 9.);
 			d.draw_shader_mode(&mut the_shader, |mut s| {
 				s.draw_texture_pro(
 					bg,
